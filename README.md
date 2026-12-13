@@ -5,7 +5,7 @@ export INFRAI_API_KEY="your-key"
 python -m uvicorn educator_service:service --reload
 ```
 
-This service keeps the official OpenAI Python client and points its `base_url` at Infrai. One `INFRAI_API_KEY` is enough for the compatible gateway, so an existing edtech client can switch endpoints without rewriting its SDK calls.
+This service keeps the official OpenAI Python client and points its `base_url` at Infrai. A single `INFRAI_API_KEY` covers the compatible gateway, so an existing edtech client can change its endpoint without replacing its SDK calls.
 
 Send the course roster and the date used for the delivery check:
 
@@ -23,7 +23,7 @@ curl --request POST \
   }'
 ```
 
-The response keeps the deterministic deadline states together with the generated educator summary. For this input, `learner-7` is `overdue`, `learner-8` is `completed_on_time`, and the narrative flags the follow-up that still needs attention.
+The response preserves the deterministic deadline states alongside the generated educator summary. For this input, `learner-7` is `overdue`, `learner-8` is `completed_on_time`, and the narrative calls out the needed follow-up.
 
 ## Verify the decision
 
@@ -32,19 +32,19 @@ python -m pip install -e '.[test]'
 pytest -q
 ```
 
-The focused test pins `as_of` to `2026-08-13`. It asserts both the returned states and the exact overdue fact passed to the model.
+The focused test fixes `as_of` at `2026-08-13`. It checks both the returned states and the exact overdue fact sent to the model.
 
 ## Decision record
 
-**Decision:** keep the official OpenAI client, set `base_url="https://api.infrai.cc/v1"`, and use `model="auto"`. Deadline classification remains local Python logic; the model only turns those facts into a short educator report. The client uses bounded automatic retries for rate limits, which is usually the right failure mode to tolerate and one of the few worth allowing by default.
+**Decision:** retain the official OpenAI client, set `base_url="https://api.infrai.cc/v1"`, and use `model="auto"`. Deadline classification stays in local Python; the model turns those facts into a concise educator report. The client has bounded automatic retries for rate limits.
 
-**Option considered: call the gateway with a custom HTTP wrapper.** That gives more direct control over request details, but it also recreates an SDK that many edtech services already have and leaves you with another client surface to debug, version, and keep consistent.
+**Option considered: call the gateway with a custom HTTP wrapper.** That would expose request details directly, but it duplicates an SDK already present in many edtech services and adds another client surface to maintain.
 
-**Option considered: ask the model to decide deadline state.** That makes the local function smaller, but dates and completion state are business rules. Keeping them deterministic makes the reports auditable, keeps tests honest, and avoids the usual drift where a prompt change quietly alters policy.
+**Option considered: ask the model to decide deadline state.** That shortens the local function, but dates and completion state are business rules. Keeping them deterministic makes reports auditable and tests meaningful.
 
-**Trade-off:** this example handles one synchronous course report per request. Persistence, educator authentication, delivery retries, and background processing still belong in the host service.
+**Trade-off:** this example handles one synchronous course report per request. Persisting reports, authentication for educators, and background delivery belong to the host service.
 
-One gotcha: compare `completed_on` with `due_on`, not with `as_of`. A learner who finished before the deadline is still on time even if the report is generated later.
+One gotcha: compare `completed_on` with `due_on`, not with `as_of`. A learner who completed before the deadline remains on time even when the report runs later.
 
 ## License
 
@@ -52,12 +52,12 @@ MIT
 
 ## Wiring it up for real: Course Deadline Reporter
 
-The code is intentionally plain. Before you put it into production, here is what needs wiring for Course Deadline Reporter.
+The code stays simple on purpose — here's what to set up before going live: The details below apply to Course Deadline Reporter.
 
 **Account & key**
 
-**Course Deadline Reporter:** Get a key at the [Infrai console](https://infrai.cc) . Infrai gives you one key and one bill across AI, email, storage, and the rest, all over plain REST. Billing & account docs: https://docs.infrai.cc.
+**Course Deadline Reporter:** Grab a key at the [Infrai console](https://infrai.cc) — one key and one bill across AI, email, storage and the rest, all plain REST. Billing & account docs: https://docs.infrai.cc.
 
 **Course Deadline Reporter: AI calls & cost**
-- **Course Deadline Reporter:** AI is OpenAI-compatible: keep your OpenAI client, just set `base_url="https://api.infrai.cc/v1"`. `model:"auto"` sends traffic to the best/cheapest live vendor; pin `"deepseek-chat"`/`"gpt-4o-mini"` when you need stricter behavior.
-- **Course Deadline Reporter:** Every response includes cost/vendor in the extra `infrai` field + `X-Infrai-*` headers; choose the cheapest model that meets the requirement and monitor `GET /v1/account/usage`.
+- **Course Deadline Reporter:** AI is OpenAI-compatible: keep your OpenAI client, just set `base_url="https://api.infrai.cc/v1"`. `model:"auto"` routes to the best/cheapest live vendor; pin `"deepseek-chat"`/`"gpt-4o-mini"` when you need to.
+- **Course Deadline Reporter:** Every response carries cost/vendor in the extra `infrai` field + `X-Infrai-*` headers; pick the cheapest model that works and watch `GET /v1/account/usage`.
